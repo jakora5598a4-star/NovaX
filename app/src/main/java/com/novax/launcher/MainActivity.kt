@@ -1,6 +1,7 @@
 package com.novax.launcher
 
 import android.content.Intent
+import android.content.ComponentName
 import android.content.pm.ResolveInfo
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
@@ -98,14 +99,19 @@ class MainActivity : ComponentActivity() {
         if (id < 0) return
         if (resultCode != RESULT_OK) { widgetHost.deleteAppWidgetId(id); return }
         val manager = AppWidgetManager.getInstance(this)
-        val info = manager.getAppWidgetInfo(id)
-        if (info == null) { widgetHost.deleteAppWidgetId(id); return }
-        if (requestCode == 44 && !manager.bindAppWidgetIdIfAllowed(id, info.provider)) {
+        val provider = if (requestCode == 44) {
+            @Suppress("DEPRECATION")
+            data?.getParcelableExtra<ComponentName>(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER)
+        } else manager.getAppWidgetInfo(id)?.provider
+        if (provider == null) { widgetHost.deleteAppWidgetId(id); return }
+        if (requestCode == 44 && !manager.bindAppWidgetIdIfAllowed(id, provider)) {
             startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider), 45)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider), 45)
             return
         }
+        val info = manager.getAppWidgetInfo(id)
+        if (info == null) { widgetHost.deleteAppWidgetId(id); return }
         if (requestCode != 46 && info.configure != null) {
             startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
                 .setComponent(info.configure).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id), 46)
