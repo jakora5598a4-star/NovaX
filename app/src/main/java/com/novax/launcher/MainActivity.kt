@@ -47,6 +47,8 @@ private fun NovaXHome(launch: (String) -> Unit) {
     var accentIndex by remember { mutableIntStateOf(prefs.getInt("accent", 0).coerceIn(0, 5)) }
     var columns by remember { mutableIntStateOf(prefs.getInt("columns", 4).coerceIn(3, 6)) }
     var glass by remember { mutableFloatStateOf(prefs.getFloat("glass", .34f).coerceIn(.12f, .72f)) }
+    var iconSize by remember { mutableFloatStateOf(prefs.getFloat("iconSize", 52f).coerceIn(40f, 72f)) }
+    var showLabels by remember { mutableStateOf(prefs.getBoolean("showLabels", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val accent = Accents[accentIndex]
     val clock = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)) }
@@ -120,10 +122,10 @@ private fun NovaXHome(launch: (String) -> Unit) {
                             icon.setBounds(0, 0, 96, 96); icon.draw(android.graphics.Canvas(b)); b
                         }
                         Column(Modifier.fillMaxWidth().clickable { launch(app.activityInfo.packageName) }.padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x443F392C)).border(1.dp, accent.copy(alpha = .25f), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(iconSize.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x443F392C)).border(1.dp, accent.copy(alpha = .25f), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
                                 androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.size(34.dp))
                             }
-                            Text(app.loadLabel(ctx.packageManager).toString(), color = Cream, fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                            if (showLabels) Text(app.loadLabel(ctx.packageManager).toString(), color = Cream, fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
                         }
                     }
                 }
@@ -152,6 +154,12 @@ private fun NovaXHome(launch: (String) -> Unit) {
                     Text("أعمدة التطبيقات: $columns", color = Cream)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         (3..6).forEach { n -> FilterChip(selected = columns == n, onClick = { columns = n; prefs.edit().putInt("columns", n).apply() }, label = { Text("$n") }) }
+                    }
+                    Text("حجم الأيقونات: ${iconSize.toInt()}", color = Cream)
+                    Slider(value = iconSize, onValueChange = { iconSize = it; prefs.edit().putFloat("iconSize", it).apply() }, valueRange = 40f..72f, colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("إظهار أسماء التطبيقات", color = Cream)
+                        Switch(checked = showLabels, onCheckedChange = { showLabels = it; prefs.edit().putBoolean("showLabels", it).apply() })
                     }
                     Text("شفافية الزجاج: "+(glass * 100).toInt()+"%", color = Cream)
                     Slider(value = glass, onValueChange = { glass = it; prefs.edit().putFloat("glass", it).apply() }, valueRange = .12f.. .72f, colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent))
