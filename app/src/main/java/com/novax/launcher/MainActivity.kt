@@ -278,7 +278,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { removeWidget(widgetId) }) { Text("إزالة الأداة", color = accent) }
                     }
-                    AndroidView(factory = { widget }, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp, max = 230.dp))
+                    AndroidView(factory = { widget }, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp))
                 }
                 Spacer(Modifier.height(10.dp))
             }
