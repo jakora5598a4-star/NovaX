@@ -10,6 +10,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.*
@@ -89,6 +90,8 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
     var all by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
     var apps by remember { mutableStateOf(emptyList<ResolveInfo>()) }
+    var selectedApp by remember { mutableStateOf<ResolveInfo?>(null) }
+    var pinnedPackage by remember { mutableStateOf(prefs.getString("pinnedPackage", "") ?: "") }
     var accentIndex by remember { mutableIntStateOf(prefs.getInt("accent", 0).coerceIn(0, 5)) }
     var columns by remember { mutableIntStateOf(prefs.getInt("columns", 4).coerceIn(3, 6)) }
     var glass by remember { mutableFloatStateOf(prefs.getFloat("glass", .34f).coerceIn(.12f, .72f)) }
@@ -112,7 +115,8 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
             .sortedBy { it.loadLabel(ctx.packageManager).toString().lowercase(Locale.getDefault()) }
     }
     LaunchedEffect(Unit) { refresh(); while (true) { now = System.currentTimeMillis(); delay(30_000) } }
-    val matches = apps.filter { it.loadLabel(ctx.packageManager).toString().contains(query.trim(), true) }
+    val orderedApps = apps.sortedBy { if (it.activityInfo.packageName == pinnedPackage) 0 else 1 }
+    val matches = orderedApps.filter { it.loadLabel(ctx.packageManager).toString().contains(query.trim(), true) }
     val shown = if (all || query.isNotBlank()) matches else matches.take(8)
 
     val backgrounds = listOf(listOf(Color(0xFF171513), Ink, Color(0xFF101216)), listOf(Color(0xFF182522), Color(0xFF080F10), Color(0xFF101A19)), listOf(Color(0xFF211A2A), Color(0xFF0B0A10), Color(0xFF17111D)), listOf(Color(0xFF252016), Color(0xFF090A0C), Color(0xFF17140F)))
@@ -177,7 +181,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                             val b = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
                             icon.setBounds(0, 0, 96, 96); icon.draw(android.graphics.Canvas(b)); b
                         }
-                        Column(Modifier.fillMaxWidth().clickable { launch(app.activityInfo.packageName) }.padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.fillMaxWidth().combinedClickable(onClick = { launch(app.activityInfo.packageName) }, onLongClick = { selectedApp = app }).padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(iconSize.dp).clip(iconShapes[iconShape]).background(Color(0x443F392C)).border(1.dp, accent.copy(alpha = .25f), iconShapes[iconShape]), contentAlignment = Alignment.Center) {
                                 androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.size(34.dp))
                             }
@@ -195,6 +199,19 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                 }
             }
         }
+        if (selectedApp != null) AlertDialog(
+            onDismissRequest = { selectedApp = null }, containerColor = Color(0xFF1A1917),
+            title = { Text(selectedApp!!.loadLabel(ctx.packageManager).toString(), color = Cream) },
+            text = { Text("اضغط لتثبيت التطبيق في بداية قائمة التطبيقات.", color = Muted) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pinnedPackage = selectedApp!!.activityInfo.packageName
+                    prefs.edit().putString("pinnedPackage", pinnedPackage).apply()
+                    selectedApp = null
+                }) { Text("نقل إلى البداية", color = accent) }
+            },
+            dismissButton = { TextButton(onClick = { selectedApp = null }) { Text("إلغاء", color = Muted) } }
+        )
         if (settings) AlertDialog(
             onDismissRequest = { settings = false }, containerColor = Color(0xFF1A1917),
             title = { Text("تخصيص NovaX", color = Cream) },
