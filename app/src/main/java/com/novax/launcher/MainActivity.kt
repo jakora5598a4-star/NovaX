@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.Settings
+import org.json.JSONObject
 import android.view.View
 import androidx.compose.ui.viewinterop.AndroidView
 import android.os.Bundle
@@ -69,6 +70,8 @@ class MainActivity : ComponentActivity() {
                 wallpaperBitmap = wallpaperBitmap,
                 chooseWallpaper = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), 47) },
                 clearWallpaper = { getSharedPreferences("novax_settings", 0).edit().remove("wallpaperUri").apply(); recreate() },
+                exportSettings = { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_TITLE, "NovaX-settings.json").addCategory(Intent.CATEGORY_OPENABLE), 48) },
+                importSettings = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE), 49) },
                 removeWidget = { id ->
                     widgetHost.deleteAppWidgetId(id)
                     val ids = getSharedPreferences("novax_settings", 0).getString("widget_ids", "")!!.split(",").mapNotNull { it.toIntOrNull() }.filterNot { it == id }
@@ -85,6 +88,35 @@ class MainActivity : ComponentActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 48 || requestCode == 49) {
+            if (resultCode == RESULT_OK) {
+                val uri = data?.data
+                if (uri != null) runCatching {
+                    val prefs = getSharedPreferences("novax_settings", 0)
+                    if (requestCode == 48) {
+                        contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(JSONObject(prefs.all).toString(2)) }
+                    } else {
+                        val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: error("Empty settings file")
+                        val obj = JSONObject(json)
+                        val editor = prefs.edit().clear()
+                        val keys = obj.keys()
+                        while (keys.hasNext()) {
+                            val key = keys.next()
+                            when (val value = obj.get(key)) {
+                                is Boolean -> editor.putBoolean(key, value)
+                                is Int -> editor.putInt(key, value)
+                                is Long -> editor.putLong(key, value)
+                                is Number -> editor.putFloat(key, value.toFloat())
+                                is String -> editor.putString(key, value)
+                            }
+                        }
+                        editor.apply()
+                        recreate()
+                    }
+                }
+            }
+            return
+        }
         if (requestCode == 47) {
             if (resultCode == RESULT_OK) {
                 val uri = data?.data ?: return
@@ -127,7 +159,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetViews: List<View>, wallpaperBitmap: Bitmap?, chooseWallpaper: () -> Unit, clearWallpaper: () -> Unit, removeWidget: (Int) -> Unit) {
+private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetViews: List<View>, wallpaperBitmap: Bitmap?, chooseWallpaper: () -> Unit, clearWallpaper: () -> Unit, exportSettings: () -> Unit, importSettings: () -> Unit, removeWidget: (Int) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("novax_settings", 0) }
     var query by remember { mutableStateOf("") }
@@ -360,6 +392,11 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = chooseWallpaper) { Text("اختيار صورة", color = accent) }
                         TextButton(onClick = clearWallpaper) { Text("إزالة الصورة", color = accent) }
+                    }
+                    Text("نسخ احتياطي واستعادة", color = textColor)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = exportSettings) { Text("تصدير الإعدادات", color = accent) }
+                        TextButton(onClick = importSettings) { Text("استيراد الإعدادات", color = accent) }
                     }
                     Text("نوع الخط", color = textColor)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
