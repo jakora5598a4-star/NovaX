@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
@@ -115,9 +116,11 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
     var backgroundStyle by remember { mutableIntStateOf(prefs.getInt("backgroundStyle", 0).coerceIn(0, 3)) }
     var compactMode by remember { mutableStateOf(prefs.getBoolean("compactMode", false)) }
     var iconShape by remember { mutableIntStateOf(prefs.getInt("iconShape", 1).coerceIn(0, 2)) }
+    var fontStyle by remember { mutableIntStateOf(prefs.getInt("fontStyle", 0).coerceIn(0, 2)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val accent = Accents[accentIndex]
     val iconShapes = listOf(RoundedCornerShape(0.dp), RoundedCornerShape(18.dp), CircleShape)
+    val appFont = listOf(FontFamily.Default, FontFamily.Serif, FontFamily.Monospace)[fontStyle]
     val clock = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)) }
     val date = remember(now) { SimpleDateFormat("EEEE، d MMMM", Locale("ar")).format(Date(now)) }
 
@@ -144,6 +147,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
     val shown = if (all || query.isNotBlank()) matches else matches.take(8)
 
     val backgrounds = listOf(listOf(Color(0xFF171513), Ink, Color(0xFF101216)), listOf(Color(0xFF182522), Color(0xFF080F10), Color(0xFF101A19)), listOf(Color(0xFF211A2A), Color(0xFF0B0A10), Color(0xFF17111D)), listOf(Color(0xFF252016), Color(0xFF090A0C), Color(0xFF17140F)))
+    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = appFont)) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(backgrounds[backgroundStyle]))) {
         Box(Modifier.align(Alignment.TopEnd).size(240.dp).offset(x = 100.dp, y = (-70).dp).background(accent.copy(alpha = .10f), CircleShape))
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
@@ -283,7 +287,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
             onDismissRequest = { settings = false }, containerColor = Color(0xFF1A1917),
             title = { Text("تخصيص NovaX", color = Cream) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("لون الواجهة", color = Cream)
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         Accents.forEachIndexed { n, c ->
@@ -308,6 +312,12 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                             FilterChip(selected = iconShape == n, onClick = { iconShape = n; prefs.edit().putInt("iconShape", n).apply() }, label = { Text(name) })
                         }
                     }
+                    Text("نوع الخط", color = Cream)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("افتراضي", "كلاسيكي", "تقني").forEachIndexed { n, name ->
+                            FilterChip(selected = fontStyle == n, onClick = { fontStyle = n; prefs.edit().putInt("fontStyle", n).apply() }, label = { Text(name) })
+                        }
+                    }
                     Text("خلفية الواجهة", color = Cream)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         listOf("أسود", "زمردي", "بنفسجي", "ذهبي").forEachIndexed { n, name ->
@@ -325,6 +335,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
             },
             confirmButton = { TextButton(onClick = { settings = false }) { Text("تم", color = accent) } }
         )
+    }
     }
 }
 
