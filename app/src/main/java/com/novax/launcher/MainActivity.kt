@@ -134,7 +134,6 @@ class MainActivity : ComponentActivity() {
         val manager = AppWidgetManager.getInstance(this)
         val provider = if (requestCode == 44) {
             @Suppress("DEPRECATION")
-            @Suppress("DEPRECATION")
             (data?.getParcelableExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER) as? ComponentName)
         } else manager.getAppWidgetInfo(id)?.provider
         if (provider == null) { widgetHost.deleteAppWidgetId(id); return }
@@ -352,7 +351,21 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
         if (selectedApp != null) AlertDialog(
             onDismissRequest = { selectedApp = null }, containerColor = if (systemDark) Color(0xFF1A1917) else Color(0xFFF7F3EA),
             title = { Text(selectedApp!!.loadLabel(ctx.packageManager).toString(), color = textColor) },
-            text = { Text("يمكنك تثبيت التطبيق في بداية القائمة أو إدارة إعداداته.", color = secondaryText) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("اختر الإجراء المطلوب لهذا التطبيق.", color = secondaryText)
+                    TextButton(onClick = {
+                        val pkg = selectedApp!!.activityInfo.packageName
+                        selectedApp = null
+                        runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }) { Text("معلومات التطبيق", color = accent) }
+                    TextButton(onClick = {
+                        val pkg = selectedApp!!.activityInfo.packageName
+                        selectedApp = null
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }) { Text("إلغاء تثبيت التطبيق", color = Color(0xFFE49B9B)) }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     pinnedPackage = selectedApp!!.activityInfo.packageName
