@@ -19,6 +19,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.*
@@ -133,7 +134,8 @@ class MainActivity : ComponentActivity() {
         val manager = AppWidgetManager.getInstance(this)
         val provider = if (requestCode == 44) {
             @Suppress("DEPRECATION")
-            data?.getParcelableExtra<ComponentName>(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER)
+            @Suppress("DEPRECATION")
+            (data?.getParcelableExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER) as? ComponentName)
         } else manager.getAppWidgetInfo(id)?.provider
         if (provider == null) { widgetHost.deleteAppWidgetId(id); return }
         if (requestCode == 44 && !manager.bindAppWidgetIdIfAllowed(id, provider)) {
@@ -182,6 +184,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
     var compactMode by remember { mutableStateOf(prefs.getBoolean("compactMode", false)) }
     var iconShape by remember { mutableIntStateOf(prefs.getInt("iconShape", 1).coerceIn(0, 2)) }
     var fontStyle by remember { mutableIntStateOf(prefs.getInt("fontStyle", 0).coerceIn(0, 2)) }
+    var glow by remember { mutableFloatStateOf(prefs.getFloat("glow", 22f).coerceIn(0f, 48f)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val accent = Accents[accentIndex]
     val systemDark = isSystemInDarkTheme()
@@ -221,7 +224,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
         if (wallpaperBitmap != null) {
             androidx.compose.foundation.Image(wallpaperBitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = .32f)
         }
-        Box(Modifier.align(Alignment.TopEnd).size(240.dp).offset(x = 100.dp, y = (-70).dp).background(accent.copy(alpha = .10f), CircleShape))
+        Box(Modifier.align(Alignment.TopEnd).size(240.dp).offset(x = 100.dp, y = (-70).dp).background(accent.copy(alpha = .10f), CircleShape).graphicsLayer { shadowElevation = glow })
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("NOVAX", color = accent, fontSize = 12.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Bold)
@@ -416,6 +419,9 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                     }
                     Text("شفافية الزجاج: "+(glass * 100).toInt()+"%", color = textColor)
                     Slider(value = glass, onValueChange = { glass = it; prefs.edit().putFloat("glass", it).apply() }, valueRange = .12f.. .72f, colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent))
+                    Text("توهج الواجهة: ${glow.toInt()}", color = textColor)
+                    Slider(value = glow, onValueChange = { glow = it; prefs.edit().putFloat("glow", it).apply() }, valueRange = 0f..48f, colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent))
+                    Text("اسحب أفقياً للتبديل بين الرئيسية ودرج التطبيقات، واسحب رأس الصفحة للأسفل لفتح التطبيقات.", color = secondaryText, fontSize = 12.sp)
                     Text("يتم حفظ اختياراتك تلقائياً على هذا الهاتف.", color = secondaryText, fontSize = 12.sp)
                 }
             },
