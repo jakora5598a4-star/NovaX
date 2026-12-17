@@ -4,6 +4,9 @@ import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.view.View
 import androidx.compose.ui.viewinterop.AndroidView
 import android.os.Bundle
@@ -47,6 +50,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         widgetHost = AppWidgetHost(this, 2048)
         widgetId = getSharedPreferences("novax_settings", 0).getInt("widget_id", -1)
+        val wallpaperBitmap = getSharedPreferences("novax_settings", 0).getString("wallpaperUri", null)?.let { uri -> runCatching { contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) } }.getOrNull() }
         val widgetView = if (widgetId >= 0) runCatching {
             val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)
             if (info != null) widgetHost.createView(this, widgetId, info).apply { setAppWidget(widgetId, info) } else null
@@ -58,7 +62,9 @@ class MainActivity : ComponentActivity() {
                     val id = widgetHost.allocateAppWidgetId()
                     startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_PICK).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id), 44)
                 },
-                widgetView = widgetView
+                widgetView = widgetView,
+                wallpaperBitmap = wallpaperBitmap,
+                chooseWallpaper = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), 47) }
             )
         }
     }
@@ -69,6 +75,15 @@ class MainActivity : ComponentActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 47) {
+            if (resultCode == RESULT_OK) {
+                val uri = data?.data ?: return
+                runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                getSharedPreferences("novax_settings", 0).edit().putString("wallpaperUri", uri.toString()).apply()
+                recreate()
+            }
+            return
+        }
         if (requestCode != 44 && requestCode != 45 && requestCode != 46) return
         val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) ?: -1
         if (id < 0) return
@@ -94,7 +109,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetView: View?) {
+private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetView: View?, wallpaperBitmap: Bitmap?, chooseWallpaper: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("novax_settings", 0) }
     var query by remember { mutableStateOf("") }
@@ -153,6 +168,9 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = appFont)) {
     val activeBackground = if (systemDark) backgrounds[backgroundStyle] else listOf(Color(0xFFF4F0E8), Color(0xFFE7E0D4), Color(0xFFF7F4ED))
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(activeBackground))) {
+        if (wallpaperBitmap != null) {
+            androidx.compose.foundation.Image(wallpaperBitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = .32f)
+        }
         Box(Modifier.align(Alignment.TopEnd).size(240.dp).offset(x = 100.dp, y = (-70).dp).background(accent.copy(alpha = .10f), CircleShape))
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -315,6 +333,11 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                         listOf("مربع", "مستدير", "دائري").forEachIndexed { n, name ->
                             FilterChip(selected = iconShape == n, onClick = { iconShape = n; prefs.edit().putInt("iconShape", n).apply() }, label = { Text(name) })
                         }
+                    }
+                    Text("صورة خلفية مخصصة", color = textColor)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = chooseWallpaper) { Text("اختيار صورة", color = accent) }
+                        TextButton(onClick = { prefs.edit().remove("wallpaperUri").apply() }) { Text("إزالة الصورة", color = accent) }
                     }
                     Text("نوع الخط", color = textColor)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
