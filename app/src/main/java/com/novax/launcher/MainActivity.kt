@@ -49,13 +49,17 @@ private val Accents = listOf(Color(0xFFD6B875), Color(0xFFB9A0E8), Color(0xFF76C
 
 class MainActivity : ComponentActivity() {
     private lateinit var widgetHost: AppWidgetHost
-    private var widgetId: Int = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         widgetHost = AppWidgetHost(this, 2048)
-        val widgetIds = getSharedPreferences("novax_settings", 0).getString("widget_ids", "")!!.split(",").mapNotNull { it.toIntOrNull() }
-        val wallpaperBitmap = getSharedPreferences("novax_settings", 0).getString("wallpaperUri", null)?.let { uri -> runCatching { contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) } }.getOrNull() }
+        val prefs = getSharedPreferences("novax_settings", 0)
+        val legacyWidgetId = prefs.getInt("widget_id", -1)
+        if (prefs.getString("widget_ids", null) == null && legacyWidgetId >= 0) {
+            prefs.edit().putString("widget_ids", legacyWidgetId.toString()).remove("widget_id").apply()
+        }
+        val widgetIds = prefs.getString("widget_ids", "")!!.split(",").mapNotNull { it.toIntOrNull() }
+        val wallpaperBitmap = prefs.getString("wallpaperUri", null)?.let { uri -> loadWallpaperBitmap(Uri.parse(uri)) }
         val widgetViews = widgetIds.mapNotNull { id -> runCatching {
             val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(id)
             if (info != null) widgetHost.createView(this, id, info).apply { setAppWidget(id, info) } else null
@@ -82,6 +86,14 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+
+    private fun loadWallpaperBitmap(uri: Uri): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val sample = maxOf(1, maxOf(bounds.outWidth / 1600, bounds.outHeight / 2600))
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    }.getOrNull()
 
     override fun onStart() { super.onStart(); runCatching { widgetHost.startListening() } }
     override fun onStop() { runCatching { widgetHost.stopListening() }; super.onStop() }
@@ -154,7 +166,6 @@ class MainActivity : ComponentActivity() {
         val ids = prefs.getString("widget_ids", "")!!.split(",").mapNotNull { it.toIntOrNull() }.toMutableList()
         if (id !in ids) ids.add(id)
         prefs.edit().putString("widget_ids", ids.joinToString(",")).apply()
-        widgetId = id
         recreate()
     }
 }
@@ -213,7 +224,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
         val index = appOrder.indexOf(it.activityInfo.packageName)
         if (it.activityInfo.packageName == pinnedPackage) -2 else if (index >= 0) index else Int.MAX_VALUE
     }.thenBy { it.loadLabel(ctx.packageManager).toString().lowercase(Locale.getDefault()) })
-    val matches = orderedApps.filter { it.loadLabel(ctx.packageManager).toString().contains(query.trim(), true) }
+    val matches = orderedApps.filter { it.loadLabel(ctx.packageManager).toString().contains(query.trim(), true) || it.activityInfo.packageName.contains(query.trim(), true) }
     val shown = if (all || query.isNotBlank()) matches else matches.take(8)
 
     val backgrounds = listOf(listOf(Color(0xFF171513), Ink, Color(0xFF101216)), listOf(Color(0xFF182522), Color(0xFF080F10), Color(0xFF101A19)), listOf(Color(0xFF211A2A), Color(0xFF0B0A10), Color(0xFF17111D)), listOf(Color(0xFF252016), Color(0xFF090A0C), Color(0xFF17140F)))
