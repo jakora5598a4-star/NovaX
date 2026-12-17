@@ -236,7 +236,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                 LazyVerticalGrid(state = gridState, columns = GridCells.Fixed(columns), modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(if (compactMode) 7.dp else 15.dp)) {
                     items(shown, key = { it.activityInfo.packageName }) { app ->
                         val packageName = app.activityInfo.packageName
-                        val dragModifier = Modifier.pointerInput(packageName, shown) {
+                        val dragModifier = Modifier.pointerInput(packageName) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { draggingPackage = packageName; dragDelta = Offset.Zero },
                                 onDragEnd = {
