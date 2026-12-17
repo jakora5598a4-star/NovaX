@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         val wallpaperBitmap = prefs.getString("wallpaperUri", null)?.let { uri -> loadWallpaperBitmap(Uri.parse(uri)) }
         val widgetViews = widgetIds.mapNotNull { id -> runCatching {
             val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(id)
-            if (info != null) widgetHost.createView(this, id, info).apply { setAppWidget(id, info) } else null
+            if (info != null) id to widgetHost.createView(this, id, info).apply { setAppWidget(id, info) } else null
         }.getOrNull() }
         setContent {
             NovaXHome(
@@ -172,7 +172,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetViews: List<AppWidgetHostView>, wallpaperBitmap: Bitmap?, chooseWallpaper: () -> Unit, clearWallpaper: () -> Unit, exportSettings: () -> Unit, importSettings: () -> Unit, removeWidget: (Int) -> Unit) {
+private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetViews: List<Pair<Int, AppWidgetHostView>>, wallpaperBitmap: Bitmap?, chooseWallpaper: () -> Unit, clearWallpaper: () -> Unit, exportSettings: () -> Unit, importSettings: () -> Unit, removeWidget: (Int) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("novax_settings", 0) }
     var query by remember { mutableStateOf("") }
@@ -272,10 +272,11 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                 Text(date, color = accent, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
             }
             Spacer(Modifier.height(20.dp))
-            widgetViews.forEachIndexed { index, widget ->
+            widgetViews.forEach { widgetEntry ->
+                val (widgetId, widget) = widgetEntry
                 Panel(accent, glass, Modifier.fillMaxWidth(), systemDark) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { removeWidget(widget.appWidgetId) }) { Text("إزالة الأداة", color = accent) }
+                        TextButton(onClick = { removeWidget(widgetId) }) { Text("إزالة الأداة", color = accent) }
                     }
                     AndroidView(factory = { widget }, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp, max = 230.dp))
                 }
