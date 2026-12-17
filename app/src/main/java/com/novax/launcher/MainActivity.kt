@@ -49,6 +49,8 @@ private fun NovaXHome(launch: (String) -> Unit) {
     var glass by remember { mutableFloatStateOf(prefs.getFloat("glass", .34f).coerceIn(.12f, .72f)) }
     var iconSize by remember { mutableFloatStateOf(prefs.getFloat("iconSize", 52f).coerceIn(40f, 72f)) }
     var showLabels by remember { mutableStateOf(prefs.getBoolean("showLabels", true)) }
+    var backgroundStyle by remember { mutableIntStateOf(prefs.getInt("backgroundStyle", 0).coerceIn(0, 3)) }
+    var compactMode by remember { mutableStateOf(prefs.getBoolean("compactMode", false)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val accent = Accents[accentIndex]
     val clock = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)) }
@@ -66,7 +68,8 @@ private fun NovaXHome(launch: (String) -> Unit) {
     val matches = apps.filter { it.loadLabel(ctx.packageManager).toString().contains(query.trim(), true) }
     val shown = if (all || query.isNotBlank()) matches else matches.take(8)
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF171513), Ink, Color(0xFF101216))))) {
+    val backgrounds = listOf(listOf(Color(0xFF171513), Ink, Color(0xFF101216)), listOf(Color(0xFF182522), Color(0xFF080F10), Color(0xFF101A19)), listOf(Color(0xFF211A2A), Color(0xFF0B0A10), Color(0xFF17111D)), listOf(Color(0xFF252016), Color(0xFF090A0C), Color(0xFF17140F)))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(backgrounds[backgroundStyle]))) {
         Box(Modifier.align(Alignment.TopEnd).size(240.dp).offset(x = 100.dp, y = (-70).dp).background(accent.copy(alpha = .10f), CircleShape))
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -114,7 +117,7 @@ private fun NovaXHome(launch: (String) -> Unit) {
                     Text(if (apps.isEmpty()) "جارٍ تحميل التطبيقات..." else "لا توجد تطبيقات مطابقة", color = Muted)
                 }
             } else {
-                LazyVerticalGrid(columns = GridCells.Fixed(columns), modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                LazyVerticalGrid(columns = GridCells.Fixed(columns), modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(if (compactMode) 7.dp else 15.dp)) {
                     items(shown, key = { it.activityInfo.packageName }) { app ->
                         val icon = app.loadIcon(ctx.packageManager)
                         val bmp = remember(app) {
@@ -160,6 +163,16 @@ private fun NovaXHome(launch: (String) -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("إظهار أسماء التطبيقات", color = Cream)
                         Switch(checked = showLabels, onCheckedChange = { showLabels = it; prefs.edit().putBoolean("showLabels", it).apply() })
+                    }
+                    Text("خلفية الواجهة", color = Cream)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("أسود", "زمردي", "بنفسجي", "ذهبي").forEachIndexed { n, name ->
+                            FilterChip(selected = backgroundStyle == n, onClick = { backgroundStyle = n; prefs.edit().putInt("backgroundStyle", n).apply() }, label = { Text(name) })
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("تخطيط مضغوط", color = Cream)
+                        Switch(checked = compactMode, onCheckedChange = { compactMode = it; prefs.edit().putBoolean("compactMode", it).apply() })
                     }
                     Text("شفافية الزجاج: "+(glass * 100).toInt()+"%", color = Cream)
                     Slider(value = glass, onValueChange = { glass = it; prefs.edit().putFloat("glass", it).apply() }, valueRange = .12f.. .72f, colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent))
