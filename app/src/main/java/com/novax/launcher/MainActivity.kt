@@ -5,151 +5,175 @@ import android.content.pm.ResolveInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.util.*
 
 private val Ink = Color(0xFF090A0C)
-private val Gold = Color(0xFFD6B875)
 private val Cream = Color(0xFFF4EBDD)
 private val Muted = Color(0xFFAAA398)
+private val Accents = listOf(Color(0xFFD6B875), Color(0xFFB9A0E8), Color(0xFF76C7B7), Color(0xFF86AEEA), Color(0xFFE49B9B), Color(0xFFE5D6B8))
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { NovaXHome { packageName -> packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity) } }
+        setContent { NovaXHome { pkg -> packageManager.getLaunchIntentForPackage(pkg)?.let(::startActivity) } }
     }
 }
 
 @Composable
-private fun NovaXHome(onLaunch: (String) -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+private fun NovaXHome(launch: (String) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("novax_settings", 0) }
     var query by remember { mutableStateOf("") }
-    var showAll by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
+    var all by remember { mutableStateOf(false) }
+    var settings by remember { mutableStateOf(false) }
     var apps by remember { mutableStateOf(emptyList<ResolveInfo>()) }
+    var accentIndex by remember { mutableIntStateOf(prefs.getInt("accent", 0).coerceIn(0, 5)) }
+    var columns by remember { mutableIntStateOf(prefs.getInt("columns", 4).coerceIn(3, 6)) }
+    var glass by remember { mutableFloatStateOf(prefs.getFloat("glass", .34f).coerceIn(.12f, .72f)) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val accent = Accents[accentIndex]
+    val clock = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)) }
+    val date = remember(now) { SimpleDateFormat("EEEE، d MMMM", Locale("ar")).format(Date(now)) }
 
-    LaunchedEffect(Unit) {
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    fun refresh() {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         @Suppress("DEPRECATION")
-        apps = context.packageManager.queryIntentActivities(intent, 0)
-            .filter { it.activityInfo.packageName != context.packageName }
-            .sortedBy { it.loadLabel(context.packageManager).toString().lowercase(Locale.getDefault()) }
+        apps = ctx.packageManager.queryIntentActivities(i, 0)
+            .filter { it.activityInfo.packageName != ctx.packageName }
+            .distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.loadLabel(ctx.packageManager).toString().lowercase(Locale.getDefault()) }
     }
-    val filtered = apps.filter { it.loadLabel(context.packageManager).toString().contains(query, true) }
-    val date = remember { SimpleDateFormat("EEEE، d MMMM", Locale("ar")).format(Date()) }
+    LaunchedEffect(Unit) { refresh(); while (true) { now = System.currentTimeMillis(); delay(30_000) } }
+    val matches = apps.filter { it.loadLabel(ctx.packageManager).toString().contains(query.trim(), true) }
+    val shown = if (all || query.isNotBlank()) matches else matches.take(8)
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF171513), Ink, Color(0xFF101216))))) {
-        Box(Modifier.align(Alignment.TopEnd).size(230.dp).offset(x = 95.dp, y = (-65).dp).background(Color(0x22D6B875), CircleShape))
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp)) {
+        Box(Modifier.align(Alignment.TopEnd).size(240.dp).offset(x = 100.dp, y = (-70).dp).background(accent.copy(alpha = .10f), CircleShape))
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("NOVAX", color = Gold, fontSize = 12.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Bold)
-                Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()), color = Cream.copy(alpha = .85f), fontSize = 13.sp)
+                Text("NOVAX", color = accent, fontSize = 12.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(clock, color = Cream, fontSize = 14.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Icon(Icons.Default.Refresh, "تحديث", tint = accent, modifier = Modifier.size(19.dp).clickable { refresh() })
+                }
             }
-            Spacer(Modifier.height(34.dp))
-            Text("أهلاً بك", color = Muted, fontSize = 14.sp)
-            Text("مساحتك. أسلوبك.", color = Cream, fontSize = 30.sp, fontWeight = FontWeight.Light)
-            Text(date, color = Gold.copy(alpha = .9f), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             Spacer(Modifier.height(25.dp))
-            GlassPanel(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("أهلاً بك", color = Muted, fontSize = 14.sp)
+            Text("مساحتك. أسلوبك.", color = Cream, fontSize = 29.sp, fontWeight = FontWeight.Light)
+            Text(date, color = accent, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
+            Spacer(Modifier.height(20.dp))
+            Panel(accent, glass, Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
                         Text("الوقت الآن", color = Muted, fontSize = 12.sp)
-                        Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()), color = Cream, fontSize = 43.sp, fontWeight = FontWeight.ExtraLight)
-                        Text("تصميمك يبدأ من هنا", color = Gold, fontSize = 11.sp)
+                        Text(clock, color = Cream, fontSize = 42.sp, fontWeight = FontWeight.ExtraLight)
+                        Text("كل شيء في مكانه", color = accent, fontSize = 11.sp)
                     }
-                    Box(Modifier.size(72.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0x44D6B875), Color(0x117F6740)))).border(1.dp, Gold.copy(alpha = .55f), CircleShape), contentAlignment = Alignment.Center) {
-                        Text("NX", color = Gold, fontSize = 24.sp, fontWeight = FontWeight.Light, letterSpacing = 2.sp)
+                    Box(Modifier.size(70.dp).clip(CircleShape).background(accent.copy(alpha = .18f)).border(1.dp, accent.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) {
+                        Text("NX", color = accent, fontSize = 23.sp, letterSpacing = 2.sp)
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("ابحث عن تطبيق", color = Muted) },
-                leadingIcon = { Icon(Icons.Default.Search, null, tint = Gold) }, singleLine = true,
-                shape = RoundedCornerShape(18.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Cream, unfocusedTextColor = Cream,
-                    focusedBorderColor = Gold.copy(alpha = .65f), unfocusedBorderColor = Gold.copy(alpha = .22f),
-                    cursorColor = Gold, focusedContainerColor = Color(0x331F2022), unfocusedContainerColor = Color(0x331F2022)
-                )
+                leadingIcon = { Icon(Icons.Default.Search, null, tint = accent) },
+                trailingIcon = { if (query.isNotEmpty()) Text("مسح", color = accent, modifier = Modifier.clickable { query = "" }.padding(8.dp)) },
+                singleLine = true, shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Cream, unfocusedTextColor = Cream, focusedBorderColor = accent, unfocusedBorderColor = accent.copy(alpha = .25f), cursorColor = accent, focusedContainerColor = Color(0x331F2022), unfocusedContainerColor = Color(0x331F2022))
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(15.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(if (showAll) "كل التطبيقات" else "تطبيقاتك", color = Cream, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Text(if (showAll) "الرئيسية" else "عرض الكل", color = Gold, fontSize = 12.sp, modifier = Modifier.clickable { showAll = !showAll })
+                Text(if (query.isNotBlank()) "نتائج البحث" else if (all) "كل التطبيقات" else "تطبيقاتك", color = Cream, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(if (all) "الرئيسية" else "عرض الكل", color = accent, fontSize = 12.sp, modifier = Modifier.clickable { all = !all })
             }
             Spacer(Modifier.height(10.dp))
-            LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(if (showAll || query.isNotBlank()) filtered else filtered.take(8)) { app ->
-                    val drawable = app.loadIcon(context.packageManager)
-                    val bitmap = remember(app) {
-                        val image = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
-                        val canvas = android.graphics.Canvas(image)
-                        drawable.setBounds(0, 0, 96, 96); drawable.draw(canvas); image
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onLaunch(app.activityInfo.packageName) }.padding(vertical = 3.dp)) {
-                        Box(Modifier.size(53.dp).clip(RoundedCornerShape(19.dp)).background(Color(0x443F392C)).border(1.dp, Gold.copy(alpha = .24f), RoundedCornerShape(19.dp)), contentAlignment = Alignment.Center) {
-                            androidx.compose.foundation.Image(bitmap.asImageBitmap(), null, Modifier.size(31.dp))
+            if (shown.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(if (apps.isEmpty()) "جارٍ تحميل التطبيقات..." else "لا توجد تطبيقات مطابقة", color = Muted)
+                }
+            } else {
+                LazyVerticalGrid(columns = GridCells.Fixed(columns), modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                    items(shown, key = { it.activityInfo.packageName }) { app ->
+                        val icon = app.loadIcon(ctx.packageManager)
+                        val bmp = remember(app) {
+                            val b = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+                            icon.setBounds(0, 0, 96, 96); icon.draw(android.graphics.Canvas(b)); b
                         }
-                        Text(app.loadLabel(context.packageManager).toString(), color = Cream.copy(alpha = .9f), fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                        Column(Modifier.fillMaxWidth().clickable { launch(app.activityInfo.packageName) }.padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x443F392C)).border(1.dp, accent.copy(alpha = .25f), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                                androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.size(34.dp))
+                            }
+                            Text(app.loadLabel(ctx.packageManager).toString(), color = Cream, fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                        }
                     }
                 }
             }
-            GlassPanel(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+            Panel(accent, glass, Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    DockAction("التطبيقات", Icons.Default.Widgets) { showAll = true }
-                    DockAction("التخصيص", Icons.Default.Settings) { showSettings = true }
-                    DockAction("بحث", Icons.Default.Search) { query = "" }
+                    Dock("التطبيقات", Icons.Default.Apps, accent) { all = true; query = "" }
+                    Dock("التخصيص", Icons.Default.Settings, accent) { settings = true }
+                    Dock("بحث", Icons.Default.Search, accent) { all = true }
                 }
             }
         }
-        if (showSettings) AlertDialog(
-            onDismissRequest = { showSettings = false }, containerColor = Color(0xFF1A1917),
-            titleContentColor = Cream, textContentColor = Muted, title = { Text("تخصيص NovaX") },
-            text = { Text("مركز التخصيص المتقدم قيد التطوير. ستتمكن من تعديل الألوان والزجاج والأيقونات والخطوط ومواقع العناصر وحفظ تصاميمك.") },
-            confirmButton = { TextButton(onClick = { showSettings = false }) { Text("حسناً", color = Gold) } }
+        if (settings) AlertDialog(
+            onDismissRequest = { settings = false }, containerColor = Color(0xFF1A1917),
+            title = { Text("تخصيص NovaX", color = Cream) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("لون الواجهة", color = Cream)
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Accents.forEachIndexed { n, c ->
+                            Box(Modifier.size(31.dp).clip(CircleShape).background(c).border(if (accentIndex == n) 3.dp else 1.dp, if (accentIndex == n) Cream else c, CircleShape).clickable {
+                                accentIndex = n; prefs.edit().putInt("accent", n).apply()
+                            })
+                        }
+                    }
+                    Text("أعمدة التطبيقات: $columns", color = Cream)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        (3..6).forEach { n -> FilterChip(selected = columns == n, onClick = { columns = n; prefs.edit().putInt("columns", n).apply() }, label = { Text("$n") }) }
+                    }
+                    Text("شفافية الزجاج: "+(glass * 100).toInt()+"%", color = Cream)
+                    Slider(value = glass, onValueChange = { glass = it; prefs.edit().putFloat("glass", it).apply() }, valueRange = .12f.. .72f, colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent))
+                    Text("يتم حفظ اختياراتك تلقائياً على هذا الهاتف.", color = Muted, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { settings = false }) { Text("تم", color = accent) } }
         )
     }
 }
 
 @Composable
-private fun GlassPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun Panel(accent: Color, opacity: Float, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.clip(RoundedCornerShape(24.dp))
-        .background(Brush.linearGradient(listOf(Color(0x553C3932), Color(0x2223262A), Color(0x44312B20))))
-        .border(1.dp, Gold.copy(alpha = .28f), RoundedCornerShape(24.dp)).padding(17.dp), content = content)
+        .background(Brush.linearGradient(listOf(Color(0xFF3C3932).copy(alpha = opacity), Color(0xFF23262A).copy(alpha = opacity * .65f), Color(0xFF312B20).copy(alpha = opacity))))
+        .border(1.dp, accent.copy(alpha = .30f), RoundedCornerShape(24.dp)).padding(16.dp), content = content)
 }
 
 @Composable
-private fun DockAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 2.dp)) {
-        Icon(icon, contentDescription = label, tint = Gold, modifier = Modifier.size(21.dp))
-        Text(label, color = Cream.copy(alpha = .82f), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+private fun Dock(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, accent: Color, click: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = click).padding(horizontal = 12.dp, vertical = 2.dp)) {
+        Icon(icon, label, tint = accent, modifier = Modifier.size(21.dp))
+        Text(label, color = Cream.copy(alpha = .86f), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
