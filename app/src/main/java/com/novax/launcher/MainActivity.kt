@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -49,12 +50,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         widgetHost = AppWidgetHost(this, 2048)
-        widgetId = getSharedPreferences("novax_settings", 0).getInt("widget_id", -1)
+        val widgetIds = getSharedPreferences("novax_settings", 0).getString("widget_ids", "")!!.split(",").mapNotNull { it.toIntOrNull() }
         val wallpaperBitmap = getSharedPreferences("novax_settings", 0).getString("wallpaperUri", null)?.let { uri -> runCatching { contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) } }.getOrNull() }
-        val widgetView = if (widgetId >= 0) runCatching {
-            val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)
-            if (info != null) widgetHost.createView(this, widgetId, info).apply { setAppWidget(widgetId, info) } else null
-        }.getOrNull() else null
+        val widgetViews = widgetIds.mapNotNull { id -> runCatching {
+            val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(id)
+            if (info != null) widgetHost.createView(this, id, info).apply { setAppWidget(id, info) } else null
+        }.getOrNull() }
         setContent {
             NovaXHome(
                 launch = { pkg -> packageManager.getLaunchIntentForPackage(pkg)?.let(::startActivity) },
@@ -62,9 +63,16 @@ class MainActivity : ComponentActivity() {
                     val id = widgetHost.allocateAppWidgetId()
                     startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_PICK).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id), 44)
                 },
-                widgetView = widgetView,
+                widgetViews = widgetViews,
                 wallpaperBitmap = wallpaperBitmap,
-                chooseWallpaper = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), 47) }
+                chooseWallpaper = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), 47) },
+                clearWallpaper = { getSharedPreferences("novax_settings", 0).edit().remove("wallpaperUri").apply(); recreate() },
+                removeWidget = { id ->
+                    widgetHost.deleteAppWidgetId(id)
+                    val ids = getSharedPreferences("novax_settings", 0).getString("widget_ids", "")!!.split(",").mapNotNull { it.toIntOrNull() }.filterNot { it == id }
+                    getSharedPreferences("novax_settings", 0).edit().putString("widget_ids", ids.joinToString(",")).apply()
+                    recreate()
+                }
             )
         }
     }
@@ -102,14 +110,17 @@ class MainActivity : ComponentActivity() {
                 .setComponent(info.configure).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id), 46)
             return
         }
-        getSharedPreferences("novax_settings", 0).edit().putInt("widget_id", id).apply()
+        val prefs = getSharedPreferences("novax_settings", 0)
+        val ids = prefs.getString("widget_ids", "")!!.split(",").mapNotNull { it.toIntOrNull() }.toMutableList()
+        if (id !in ids) ids.add(id)
+        prefs.edit().putString("widget_ids", ids.joinToString(",")).apply()
         widgetId = id
         recreate()
     }
 }
 
 @Composable
-private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetView: View?, wallpaperBitmap: Bitmap?, chooseWallpaper: () -> Unit) {
+private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetViews: List<View>, wallpaperBitmap: Bitmap?, chooseWallpaper: () -> Unit, clearWallpaper: () -> Unit, removeWidget: (Int) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("novax_settings", 0) }
     var query by remember { mutableStateOf("") }
@@ -182,7 +193,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                 }
             }
             Spacer(Modifier.height(25.dp))
-            Column(Modifier.fillMaxWidth().pointerInput(all) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 100.dp).pointerInput(all) {
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, amount ->
                         if (amount > 12f) all = true
@@ -195,11 +206,14 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                 Text(date, color = accent, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
             }
             Spacer(Modifier.height(20.dp))
-            if (widgetView != null) {
+            widgetViews.forEachIndexed { index, widget ->
                 Panel(accent, glass, Modifier.fillMaxWidth(), systemDark) {
-                    AndroidView(factory = { widgetView }, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp, max = 210.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { removeWidget(widget.appWidgetId) }) { Text("إزالة الأداة", color = accent) }
+                    }
+                    AndroidView(factory = { widget }, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp, max = 230.dp))
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
             }
             Panel(accent, glass, Modifier.fillMaxWidth(), systemDark) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -220,7 +234,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                 leadingIcon = { Icon(Icons.Default.Search, null, tint = accent) },
                 trailingIcon = { if (query.isNotEmpty()) Text("مسح", color = accent, modifier = Modifier.clickable { query = "" }.padding(8.dp)) },
                 singleLine = true, shape = RoundedCornerShape(18.dp),
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Cream, unfocusedTextColor = Cream, focusedBorderColor = accent, unfocusedBorderColor = accent.copy(alpha = .25f), cursorColor = accent, focusedContainerColor = Color(0x331F2022), unfocusedContainerColor = Color(0x331F2022))
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textColor, unfocusedTextColor = textColor, focusedBorderColor = accent, unfocusedBorderColor = accent.copy(alpha = .25f), cursorColor = accent, focusedContainerColor = Color(0x331F2022), unfocusedContainerColor = Color(0x331F2022))
             )
             Spacer(Modifier.height(15.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -337,7 +351,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                     Text("صورة خلفية مخصصة", color = textColor)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = chooseWallpaper) { Text("اختيار صورة", color = accent) }
-                        TextButton(onClick = { prefs.edit().remove("wallpaperUri").apply() }) { Text("إزالة الصورة", color = accent) }
+                        TextButton(onClick = clearWallpaper) { Text("إزالة الصورة", color = accent) }
                     }
                     Text("نوع الخط", color = textColor)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
