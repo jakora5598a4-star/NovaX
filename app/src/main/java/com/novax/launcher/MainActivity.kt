@@ -216,6 +216,14 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
             .sortedBy { it.loadLabel(ctx.packageManager).toString().lowercase(Locale.getDefault()) }
     }
     LaunchedEffect(Unit) { refresh(); while (true) { now = System.currentTimeMillis(); delay(30_000) } }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(apps) {
         val installed = apps.map { it.activityInfo.packageName }
         appOrder.removeAll { it !in installed }
@@ -260,11 +268,17 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
             }
             Spacer(Modifier.height(25.dp))
             Column(Modifier.fillMaxWidth().heightIn(min = 100.dp).pointerInput(all) {
+                var dragDistance = 0f
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, amount ->
-                        if (amount > 12f) all = true
-                        if (amount < -12f) all = false
-                    }
+                        dragDistance += amount
+                        change.consume()
+                    },
+                    onDragEnd = {
+                        if (dragDistance > 55f) all = true
+                        else if (dragDistance < -55f) all = false
+                    },
+                    onDragCancel = { dragDistance = 0f }
                 )
             }) {
                 Text("أهلاً بك", color = secondaryText, fontSize = 14.sp)
