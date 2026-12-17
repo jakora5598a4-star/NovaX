@@ -119,6 +119,9 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
     var fontStyle by remember { mutableIntStateOf(prefs.getInt("fontStyle", 0).coerceIn(0, 2)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val accent = Accents[accentIndex]
+    val systemDark = isSystemInDarkTheme()
+    val textColor = if (systemDark) Cream else Color(0xFF28251F)
+    val secondaryText = if (systemDark) Muted else Color(0xFF70695E)
     val iconShapes = listOf(RoundedCornerShape(0.dp), RoundedCornerShape(18.dp), CircleShape)
     val appFont = listOf(FontFamily.Default, FontFamily.Serif, FontFamily.Monospace)[fontStyle]
     val clock = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)) }
@@ -148,13 +151,14 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
 
     val backgrounds = listOf(listOf(Color(0xFF171513), Ink, Color(0xFF101216)), listOf(Color(0xFF182522), Color(0xFF080F10), Color(0xFF101A19)), listOf(Color(0xFF211A2A), Color(0xFF0B0A10), Color(0xFF17111D)), listOf(Color(0xFF252016), Color(0xFF090A0C), Color(0xFF17140F)))
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = appFont)) {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(backgrounds[backgroundStyle]))) {
+    val activeBackground = if (systemDark) backgrounds[backgroundStyle] else listOf(Color(0xFFF4F0E8), Color(0xFFE7E0D4), Color(0xFFF7F4ED))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(activeBackground))) {
         Box(Modifier.align(Alignment.TopEnd).size(240.dp).offset(x = 100.dp, y = (-70).dp).background(accent.copy(alpha = .10f), CircleShape))
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("NOVAX", color = accent, fontSize = 12.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(clock, color = Cream, fontSize = 14.sp)
+                    Text(clock, color = textColor, fontSize = 14.sp)
                     Spacer(Modifier.width(12.dp))
                     Icon(Icons.Default.Refresh, "تحديث", tint = accent, modifier = Modifier.size(19.dp).clickable { refresh() })
                 }
@@ -168,13 +172,13 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                     }
                 )
             }) {
-                Text("أهلاً بك", color = Muted, fontSize = 14.sp)
+                Text("أهلاً بك", color = secondaryText, fontSize = 14.sp)
                 Text("مساحتك. أسلوبك.", color = Cream, fontSize = 29.sp, fontWeight = FontWeight.Light)
                 Text(date, color = accent, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
             }
             Spacer(Modifier.height(20.dp))
             if (widgetView != null) {
-                Panel(accent, glass, Modifier.fillMaxWidth()) {
+                Panel(accent, glass, Modifier.fillMaxWidth(), systemDark) {
                     AndroidView(factory = { widgetView }, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp, max = 210.dp))
                 }
                 Spacer(Modifier.height(12.dp))
@@ -261,7 +265,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                     }
                 }
             }
-            Panel(accent, glass, Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+            Panel(accent, glass, Modifier.fillMaxWidth().padding(bottom = 10.dp), systemDark) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     Dock("التطبيقات", Icons.Default.Apps, accent) { all = true; query = "" }
                     Dock("التخصيص", Icons.Default.Settings, accent) { settings = true }
@@ -271,7 +275,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
             }
         }
         if (selectedApp != null) AlertDialog(
-            onDismissRequest = { selectedApp = null }, containerColor = Color(0xFF1A1917),
+            onDismissRequest = { selectedApp = null }, containerColor = if (systemDark) Color(0xFF1A1917) else Color(0xFFF7F3EA),
             title = { Text(selectedApp!!.loadLabel(ctx.packageManager).toString(), color = Cream) },
             text = { Text("يمكنك تثبيته في بداية القائمة، أو سحب التطبيق بعد الضغط المطوّل لتغيير ترتيبه.", color = Muted) },
             confirmButton = {
@@ -340,9 +344,9 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
 }
 
 @Composable
-private fun Panel(accent: Color, opacity: Float, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun Panel(accent: Color, opacity: Float, modifier: Modifier = Modifier, dark: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.clip(RoundedCornerShape(24.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF3C3932).copy(alpha = opacity), Color(0xFF23262A).copy(alpha = opacity * .65f), Color(0xFF312B20).copy(alpha = opacity))))
+        .background(Brush.linearGradient(if (dark) listOf(Color(0xFF3C3932).copy(alpha = opacity), Color(0xFF23262A).copy(alpha = opacity * .65f), Color(0xFF312B20).copy(alpha = opacity)) else listOf(Color.White.copy(alpha = .82f), Color(0xFFE8E1D5).copy(alpha = .72f), Color.White.copy(alpha = .9f))))
         .border(1.dp, accent.copy(alpha = .30f), RoundedCornerShape(24.dp)).padding(16.dp), content = content)
 }
 
