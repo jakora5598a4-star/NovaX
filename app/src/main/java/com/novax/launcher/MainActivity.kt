@@ -4,13 +4,13 @@ import android.content.Intent
 import android.content.ComponentName
 import android.content.pm.ResolveInfo
 import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.Settings
 import org.json.JSONObject
-import android.view.View
 import androidx.compose.ui.viewinterop.AndroidView
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -172,7 +172,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetViews: List<View>, wallpaperBitmap: Bitmap?, chooseWallpaper: () -> Unit, clearWallpaper: () -> Unit, exportSettings: () -> Unit, importSettings: () -> Unit, removeWidget: (Int) -> Unit) {
+private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetViews: List<AppWidgetHostView>, wallpaperBitmap: Bitmap?, chooseWallpaper: () -> Unit, clearWallpaper: () -> Unit, exportSettings: () -> Unit, importSettings: () -> Unit, removeWidget: (Int) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("novax_settings", 0) }
     var query by remember { mutableStateOf("") }
