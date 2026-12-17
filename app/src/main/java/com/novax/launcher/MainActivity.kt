@@ -32,6 +32,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
@@ -230,11 +231,17 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
     val backgrounds = listOf(listOf(Color(0xFF171513), Ink, Color(0xFF101216)), listOf(Color(0xFF182522), Color(0xFF080F10), Color(0xFF101A19)), listOf(Color(0xFF211A2A), Color(0xFF0B0A10), Color(0xFF17111D)), listOf(Color(0xFF252016), Color(0xFF090A0C), Color(0xFF17140F)))
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = appFont)) {
     val activeBackground = if (systemDark) backgrounds[backgroundStyle] else listOf(Color(0xFFF4F0E8), Color(0xFFE7E0D4), Color(0xFFF7F4ED))
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(activeBackground))) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(activeBackground)).pointerInput(all) {
+        var distance = 0f
+        detectHorizontalDragGestures(
+            onHorizontalDrag = { change, amount -> distance += amount; change.consume() },
+            onDragEnd = { if (distance < -55f) all = true else if (distance > 55f) all = false; distance = 0f }
+        )
+    }) {
         if (wallpaperBitmap != null) {
-            androidx.compose.foundation.Image(wallpaperBitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = .32f)
+            androidx.compose.foundation.Image(wallpaperBitmap.asImageBitmap(), null, Modifier.fillMaxSize().blur(glow.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = .32f)
         }
-        Box(Modifier.align(Alignment.TopEnd).size(240.dp).offset(x = 100.dp, y = (-70).dp).background(accent.copy(alpha = .10f), CircleShape).graphicsLayer { shadowElevation = glow })
+        Box(Modifier.align(Alignment.TopEnd).size(240.dp).offset(x = 100.dp, y = (-70).dp).background(accent.copy(alpha = .10f), CircleShape).blur(glow.dp))
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("NOVAX", color = accent, fontSize = 12.sp, letterSpacing = 4.sp, fontWeight = FontWeight.Bold)
@@ -379,10 +386,10 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
             },
             confirmButton = {
                 TextButton(onClick = {
-                    pinnedPackage = selectedApp!!.activityInfo.packageName
+                    pinnedPackage = if (pinnedPackage == selectedApp!!.activityInfo.packageName) "" else selectedApp!!.activityInfo.packageName
                     prefs.edit().putString("pinnedPackage", pinnedPackage).apply()
                     selectedApp = null
-                }) { Text("نقل إلى البداية", color = accent) }
+                }) { Text(if (pinnedPackage == selectedApp!!.activityInfo.packageName) "إزالة من البداية" else "نقل إلى البداية", color = accent) }
             },
             dismissButton = { TextButton(onClick = { selectedApp = null }) { Text("إلغاء", color = secondaryText) } }
         )
