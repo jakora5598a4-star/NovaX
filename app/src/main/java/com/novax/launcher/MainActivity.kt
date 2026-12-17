@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider), 45)
             return
         }
-        if (info.configure != null) {
+        if (requestCode != 46 && info.configure != null) {
             startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
                 .setComponent(info.configure).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id), 46)
             return
@@ -130,6 +130,12 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
             .sortedBy { it.loadLabel(ctx.packageManager).toString().lowercase(Locale.getDefault()) }
     }
     LaunchedEffect(Unit) { refresh(); while (true) { now = System.currentTimeMillis(); delay(30_000) } }
+    LaunchedEffect(apps) {
+        val installed = apps.map { it.activityInfo.packageName }
+        appOrder.removeAll { it !in installed }
+        installed.filterNot { it in appOrder }.forEach { appOrder.add(it) }
+        prefs.edit().putString("appOrder", appOrder.joinToString("|")).apply()
+    }
     val orderedApps = apps.sortedWith(compareBy<ResolveInfo> {
         val index = appOrder.indexOf(it.activityInfo.packageName)
         if (it.activityInfo.packageName == pinnedPackage) -2 else if (index >= 0) index else Int.MAX_VALUE
