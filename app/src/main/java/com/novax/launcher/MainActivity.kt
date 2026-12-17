@@ -173,7 +173,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                 )
             }) {
                 Text("أهلاً بك", color = secondaryText, fontSize = 14.sp)
-                Text("مساحتك. أسلوبك.", color = Cream, fontSize = 29.sp, fontWeight = FontWeight.Light)
+                Text("مساحتك. أسلوبك.", color = textColor, fontSize = 29.sp, fontWeight = FontWeight.Light)
                 Text(date, color = accent, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
             }
             Spacer(Modifier.height(20.dp))
@@ -183,11 +183,11 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                 }
                 Spacer(Modifier.height(12.dp))
             }
-            Panel(accent, glass, Modifier.fillMaxWidth()) {
+            Panel(accent, glass, Modifier.fillMaxWidth(), systemDark) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
-                        Text("الوقت الآن", color = Muted, fontSize = 12.sp)
-                        Text(clock, color = Cream, fontSize = 42.sp, fontWeight = FontWeight.ExtraLight)
+                        Text("الوقت الآن", color = secondaryText, fontSize = 12.sp)
+                        Text(clock, color = textColor, fontSize = 42.sp, fontWeight = FontWeight.ExtraLight)
                         Text("كل شيء في مكانه", color = accent, fontSize = 11.sp)
                     }
                     Box(Modifier.size(70.dp).clip(CircleShape).background(accent.copy(alpha = .18f)).border(1.dp, accent.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) {
@@ -198,7 +198,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("ابحث عن تطبيق", color = Muted) },
+                placeholder = { Text("ابحث عن تطبيق", color = secondaryText) },
                 leadingIcon = { Icon(Icons.Default.Search, null, tint = accent) },
                 trailingIcon = { if (query.isNotEmpty()) Text("مسح", color = accent, modifier = Modifier.clickable { query = "" }.padding(8.dp)) },
                 singleLine = true, shape = RoundedCornerShape(18.dp),
@@ -206,13 +206,13 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
             )
             Spacer(Modifier.height(15.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(if (query.isNotBlank()) "نتائج البحث" else if (all) "كل التطبيقات" else "تطبيقاتك", color = Cream, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(if (query.isNotBlank()) "نتائج البحث" else if (all) "كل التطبيقات" else "تطبيقاتك", color = textColor, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Text(if (all) "الرئيسية" else "عرض الكل", color = accent, fontSize = 12.sp, modifier = Modifier.clickable { all = !all })
             }
             Spacer(Modifier.height(10.dp))
             if (shown.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(if (apps.isEmpty()) "جارٍ تحميل التطبيقات..." else "لا توجد تطبيقات مطابقة", color = Muted)
+                    Text(if (apps.isEmpty()) "جارٍ تحميل التطبيقات..." else "لا توجد تطبيقات مطابقة", color = secondaryText)
                 }
             } else {
                 LazyVerticalGrid(state = gridState, columns = GridCells.Fixed(columns), modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(if (compactMode) 7.dp else 15.dp)) {
@@ -260,24 +260,24 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                             Box(Modifier.size(iconSize.dp).clip(iconShapes[iconShape]).background(Color(0x443F392C)).border(1.dp, accent.copy(alpha = .25f), iconShapes[iconShape]), contentAlignment = Alignment.Center) {
                                 androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.size(34.dp))
                             }
-                            if (showLabels) Text(app.loadLabel(ctx.packageManager).toString(), color = Cream, fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                            if (showLabels) Text(app.loadLabel(ctx.packageManager).toString(), color = textColor, fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
                         }
                     }
                 }
             }
             Panel(accent, glass, Modifier.fillMaxWidth().padding(bottom = 10.dp), systemDark) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    Dock("التطبيقات", Icons.Default.Apps, accent) { all = true; query = "" }
-                    Dock("التخصيص", Icons.Default.Settings, accent) { settings = true }
-                    Dock("بحث", Icons.Default.Search, accent) { all = true; query = "" }
-                    Dock("أداة", Icons.Default.Widgets, accent) { addWidget() }
+                    Dock("التطبيقات", Icons.Default.Apps, accent, textColor) { all = true; query = "" }
+                    Dock("التخصيص", Icons.Default.Settings, accent, textColor) { settings = true }
+                    Dock("بحث", Icons.Default.Search, accent, textColor) { all = true; query = "" }
+                    Dock("أداة", Icons.Default.Widgets, accent, textColor) { addWidget() }
                 }
             }
         }
         if (selectedApp != null) AlertDialog(
             onDismissRequest = { selectedApp = null }, containerColor = if (systemDark) Color(0xFF1A1917) else Color(0xFFF7F3EA),
-            title = { Text(selectedApp!!.loadLabel(ctx.packageManager).toString(), color = Cream) },
-            text = { Text("يمكنك تثبيته في بداية القائمة، أو سحب التطبيق بعد الضغط المطوّل لتغيير ترتيبه.", color = Muted) },
+            title = { Text(selectedApp!!.loadLabel(ctx.packageManager).toString(), color = textColor) },
+            text = { Text("يمكنك تثبيته في بداية القائمة، أو سحب التطبيق بعد الضغط المطوّل لتغيير ترتيبه.", color = secondaryText) },
             confirmButton = {
                 TextButton(onClick = {
                     pinnedPackage = selectedApp!!.activityInfo.packageName
@@ -285,14 +285,14 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                     selectedApp = null
                 }) { Text("نقل إلى البداية", color = accent) }
             },
-            dismissButton = { TextButton(onClick = { selectedApp = null }) { Text("إلغاء", color = Muted) } }
+            dismissButton = { TextButton(onClick = { selectedApp = null }) { Text("إلغاء", color = secondaryText) } }
         )
         if (settings) AlertDialog(
-            onDismissRequest = { settings = false }, containerColor = Color(0xFF1A1917),
-            title = { Text("تخصيص NovaX", color = Cream) },
+            onDismissRequest = { settings = false }, containerColor = if (systemDark) Color(0xFF1A1917) else Color(0xFFF7F3EA),
+            title = { Text("تخصيص NovaX", color = textColor) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("لون الواجهة", color = Cream)
+                    Text("لون الواجهة", color = textColor)
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         Accents.forEachIndexed { n, c ->
                             Box(Modifier.size(31.dp).clip(CircleShape).background(c).border(if (accentIndex == n) 3.dp else 1.dp, if (accentIndex == n) Cream else c, CircleShape).clickable {
@@ -300,41 +300,41 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                             })
                         }
                     }
-                    Text("أعمدة التطبيقات: $columns", color = Cream)
+                    Text("أعمدة التطبيقات: $columns", color = textColor)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         (3..6).forEach { n -> FilterChip(selected = columns == n, onClick = { columns = n; prefs.edit().putInt("columns", n).apply() }, label = { Text("$n") }) }
                     }
-                    Text("حجم الأيقونات: ${iconSize.toInt()}", color = Cream)
+                    Text("حجم الأيقونات: ${iconSize.toInt()}", color = textColor)
                     Slider(value = iconSize, onValueChange = { iconSize = it; prefs.edit().putFloat("iconSize", it).apply() }, valueRange = 40f..72f, colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("إظهار أسماء التطبيقات", color = Cream)
+                        Text("إظهار أسماء التطبيقات", color = textColor)
                         Switch(checked = showLabels, onCheckedChange = { showLabels = it; prefs.edit().putBoolean("showLabels", it).apply() })
                     }
-                    Text("شكل أيقونات التطبيقات", color = Cream)
+                    Text("شكل أيقونات التطبيقات", color = textColor)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         listOf("مربع", "مستدير", "دائري").forEachIndexed { n, name ->
                             FilterChip(selected = iconShape == n, onClick = { iconShape = n; prefs.edit().putInt("iconShape", n).apply() }, label = { Text(name) })
                         }
                     }
-                    Text("نوع الخط", color = Cream)
+                    Text("نوع الخط", color = textColor)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         listOf("افتراضي", "كلاسيكي", "تقني").forEachIndexed { n, name ->
                             FilterChip(selected = fontStyle == n, onClick = { fontStyle = n; prefs.edit().putInt("fontStyle", n).apply() }, label = { Text(name) })
                         }
                     }
-                    Text("خلفية الواجهة", color = Cream)
+                    Text("خلفية الواجهة", color = textColor)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         listOf("أسود", "زمردي", "بنفسجي", "ذهبي").forEachIndexed { n, name ->
                             FilterChip(selected = backgroundStyle == n, onClick = { backgroundStyle = n; prefs.edit().putInt("backgroundStyle", n).apply() }, label = { Text(name) })
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("تخطيط مضغوط", color = Cream)
+                        Text("تخطيط مضغوط", color = textColor)
                         Switch(checked = compactMode, onCheckedChange = { compactMode = it; prefs.edit().putBoolean("compactMode", it).apply() })
                     }
-                    Text("شفافية الزجاج: "+(glass * 100).toInt()+"%", color = Cream)
+                    Text("شفافية الزجاج: "+(glass * 100).toInt()+"%", color = textColor)
                     Slider(value = glass, onValueChange = { glass = it; prefs.edit().putFloat("glass", it).apply() }, valueRange = .12f.. .72f, colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent))
-                    Text("يتم حفظ اختياراتك تلقائياً على هذا الهاتف.", color = Muted, fontSize = 12.sp)
+                    Text("يتم حفظ اختياراتك تلقائياً على هذا الهاتف.", color = secondaryText, fontSize = 12.sp)
                 }
             },
             confirmButton = { TextButton(onClick = { settings = false }) { Text("تم", color = accent) } }
@@ -351,9 +351,9 @@ private fun Panel(accent: Color, opacity: Float, modifier: Modifier = Modifier, 
 }
 
 @Composable
-private fun Dock(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, accent: Color, click: () -> Unit) {
+private fun Dock(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, accent: Color, textColor: Color, click: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = click).padding(horizontal = 12.dp, vertical = 2.dp)) {
         Icon(icon, label, tint = accent, modifier = Modifier.size(21.dp))
-        Text(label, color = Cream.copy(alpha = .86f), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+        Text(label, color = textColor.copy(alpha = .86f), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
