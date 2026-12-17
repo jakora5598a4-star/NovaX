@@ -96,8 +96,10 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
     var showLabels by remember { mutableStateOf(prefs.getBoolean("showLabels", true)) }
     var backgroundStyle by remember { mutableIntStateOf(prefs.getInt("backgroundStyle", 0).coerceIn(0, 3)) }
     var compactMode by remember { mutableStateOf(prefs.getBoolean("compactMode", false)) }
+    var iconShape by remember { mutableIntStateOf(prefs.getInt("iconShape", 1).coerceIn(0, 2)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val accent = Accents[accentIndex]
+    val iconShapes = listOf(RoundedCornerShape(0.dp), RoundedCornerShape(18.dp), CircleShape)
     val clock = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)) }
     val date = remember(now) { SimpleDateFormat("EEEE، d MMMM", Locale("ar")).format(Date(now)) }
 
@@ -176,7 +178,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                             icon.setBounds(0, 0, 96, 96); icon.draw(android.graphics.Canvas(b)); b
                         }
                         Column(Modifier.fillMaxWidth().clickable { launch(app.activityInfo.packageName) }.padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(iconSize.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x443F392C)).border(1.dp, accent.copy(alpha = .25f), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(iconSize.dp).clip(iconShapes[iconShape]).background(Color(0x443F392C)).border(1.dp, accent.copy(alpha = .25f), iconShapes[iconShape]), contentAlignment = Alignment.Center) {
                                 androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.size(34.dp))
                             }
                             if (showLabels) Text(app.loadLabel(ctx.packageManager).toString(), color = Cream, fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
@@ -215,6 +217,12 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("إظهار أسماء التطبيقات", color = Cream)
                         Switch(checked = showLabels, onCheckedChange = { showLabels = it; prefs.edit().putBoolean("showLabels", it).apply() })
+                    }
+                    Text("شكل أيقونات التطبيقات", color = Cream)
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("مربع", "مستدير", "دائري").forEachIndexed { n, name ->
+                            FilterChip(selected = iconShape == n, onClick = { iconShape = n; prefs.edit().putInt("iconShape", n).apply() }, label = { Text(name) })
+                        }
                     }
                     Text("خلفية الواجهة", color = Cream)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
