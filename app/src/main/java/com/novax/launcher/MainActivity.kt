@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.Settings
 import android.view.View
 import androidx.compose.ui.viewinterop.AndroidView
 import android.os.Bundle
@@ -288,9 +289,10 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                             val b = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
                             icon.setBounds(0, 0, 96, 96); icon.draw(android.graphics.Canvas(b)); b
                         }
-                        Column(Modifier.fillMaxWidth().then(dragModifier).combinedClickable(onClick = { launch(app.activityInfo.packageName) }, onLongClick = { selectedApp = app }).padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.fillMaxWidth().then(dragModifier).clickable { launch(app.activityInfo.packageName) }.padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(iconSize.dp).clip(iconShapes[iconShape]).background(Color(0x443F392C)).border(1.dp, accent.copy(alpha = .25f), iconShapes[iconShape]), contentAlignment = Alignment.Center) {
                                 androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.size(34.dp))
+                                Icon(Icons.Default.MoreVert, "خيارات التطبيق", tint = accent, modifier = Modifier.align(Alignment.TopEnd).size(19.dp).clickable { selectedApp = app })
                             }
                             if (showLabels) Text(app.loadLabel(ctx.packageManager).toString(), color = textColor, fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
                         }
@@ -309,7 +311,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
         if (selectedApp != null) AlertDialog(
             onDismissRequest = { selectedApp = null }, containerColor = if (systemDark) Color(0xFF1A1917) else Color(0xFFF7F3EA),
             title = { Text(selectedApp!!.loadLabel(ctx.packageManager).toString(), color = textColor) },
-            text = { Text("يمكنك تثبيته في بداية القائمة، أو سحب التطبيق بعد الضغط المطوّل لتغيير ترتيبه.", color = secondaryText) },
+            text = { Text("يمكنك تثبيت التطبيق في بداية القائمة أو إدارة إعداداته.", color = secondaryText) },
             confirmButton = {
                 TextButton(onClick = {
                     pinnedPackage = selectedApp!!.activityInfo.packageName
