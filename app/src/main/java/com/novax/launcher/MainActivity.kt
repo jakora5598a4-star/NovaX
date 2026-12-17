@@ -230,7 +230,13 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
 
     val backgrounds = listOf(listOf(Color(0xFF171513), Ink, Color(0xFF101216)), listOf(Color(0xFF182522), Color(0xFF080F10), Color(0xFF101A19)), listOf(Color(0xFF211A2A), Color(0xFF0B0A10), Color(0xFF17111D)), listOf(Color(0xFF252016), Color(0xFF090A0C), Color(0xFF17140F)))
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = appFont)) {
-    val activeBackground = if (systemDark) backgrounds[backgroundStyle] else listOf(Color(0xFFF4F0E8), Color(0xFFE7E0D4), Color(0xFFF7F4ED))
+    val lightBackgrounds = listOf(
+        listOf(Color(0xFFF4F0E8), Color(0xFFE7E0D4), Color(0xFFF7F4ED)),
+        listOf(Color(0xFFEAF3EF), Color(0xFFD9E9E1), Color(0xFFF5FAF7)),
+        listOf(Color(0xFFF1ECF7), Color(0xFFE3D9F0), Color(0xFFFAF7FD)),
+        listOf(Color(0xFFF7F0E1), Color(0xFFEDE0C6), Color(0xFFFFFAF0))
+    )
+    val activeBackground = if (systemDark) backgrounds[backgroundStyle] else lightBackgrounds[backgroundStyle]
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(activeBackground)).pointerInput(all) {
         var distance = 0f
         detectHorizontalDragGestures(
@@ -293,7 +299,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                 leadingIcon = { Icon(Icons.Default.Search, null, tint = accent) },
                 trailingIcon = { if (query.isNotEmpty()) Text("مسح", color = accent, modifier = Modifier.clickable { query = "" }.padding(8.dp)) },
                 singleLine = true, shape = RoundedCornerShape(18.dp),
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textColor, unfocusedTextColor = textColor, focusedBorderColor = accent, unfocusedBorderColor = accent.copy(alpha = .25f), cursorColor = accent, focusedContainerColor = Color(0x331F2022), unfocusedContainerColor = Color(0x331F2022))
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textColor, unfocusedTextColor = textColor, focusedBorderColor = accent, unfocusedBorderColor = accent.copy(alpha = .25f), cursorColor = accent, focusedContainerColor = if (systemDark) Color(0x331F2022) else Color.White.copy(alpha = .42f), unfocusedContainerColor = if (systemDark) Color(0x331F2022) else Color.White.copy(alpha = .42f))
             )
             Spacer(Modifier.height(15.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -465,7 +471,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
 @Composable
 private fun Panel(accent: Color, opacity: Float, modifier: Modifier = Modifier, dark: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.clip(RoundedCornerShape(24.dp))
-        .background(Brush.linearGradient(if (dark) listOf(Color(0xFF3C3932).copy(alpha = opacity), Color(0xFF23262A).copy(alpha = opacity * .65f), Color(0xFF312B20).copy(alpha = opacity)) else listOf(Color.White.copy(alpha = .82f), Color(0xFFE8E1D5).copy(alpha = .72f), Color.White.copy(alpha = .9f))))
+        .background(Brush.linearGradient(if (dark) listOf(Color(0xFF3C3932).copy(alpha = opacity), Color(0xFF23262A).copy(alpha = opacity * .65f), Color(0xFF312B20).copy(alpha = opacity)) else listOf(Color.White.copy(alpha = opacity.coerceIn(.12f, .82f)), Color(0xFFE8E1D5).copy(alpha = (opacity * .82f).coerceIn(.10f, .75f)), Color.White.copy(alpha = (opacity + .12f).coerceIn(.18f, .90f)))))
         .border(1.dp, accent.copy(alpha = .30f), RoundedCornerShape(24.dp)).padding(16.dp), content = content)
 }
 
