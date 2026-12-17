@@ -196,6 +196,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
     var iconShape by remember { mutableIntStateOf(prefs.getInt("iconShape", 1).coerceIn(0, 2)) }
     var fontStyle by remember { mutableIntStateOf(prefs.getInt("fontStyle", 0).coerceIn(0, 2)) }
     var glow by remember { mutableFloatStateOf(prefs.getFloat("glow", 22f).coerceIn(0f, 48f)) }
+    var wallpaperAlpha by remember { mutableFloatStateOf(prefs.getFloat("wallpaperAlpha", .32f).coerceIn(.05f, .85f)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val accent = Accents[accentIndex]
     val systemDark = isSystemInDarkTheme()
@@ -245,7 +246,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
         )
     }) {
         if (wallpaperBitmap != null) {
-            androidx.compose.foundation.Image(wallpaperBitmap.asImageBitmap(), null, Modifier.fillMaxSize().blur(glow.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = .32f)
+            androidx.compose.foundation.Image(wallpaperBitmap.asImageBitmap(), null, Modifier.fillMaxSize().blur(glow.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = wallpaperAlpha)
         }
         Box(Modifier.align(Alignment.TopEnd).size(240.dp).offset(x = 100.dp, y = (-70).dp).background(accent.copy(alpha = .10f), CircleShape).blur(glow.dp))
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
@@ -429,6 +430,8 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                         }
                     }
                     Text("صورة خلفية مخصصة", color = textColor)
+                    Text("وضوح صورة الخلفية: ${(wallpaperAlpha * 100).toInt()}%", color = textColor)
+                    Slider(value = wallpaperAlpha, onValueChange = { wallpaperAlpha = it; prefs.edit().putFloat("wallpaperAlpha", it).apply() }, valueRange = .05f.. .85f, colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = chooseWallpaper) { Text("اختيار صورة", color = accent) }
                         TextButton(onClick = clearWallpaper) { Text("إزالة الصورة", color = accent) }
