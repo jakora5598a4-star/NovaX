@@ -11,6 +11,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.*
@@ -64,16 +68,22 @@ class MainActivity : ComponentActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != 44 || resultCode != RESULT_OK) return
+        if (requestCode != 44 && requestCode != 45 && requestCode != 46) return
         val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) ?: -1
         if (id < 0) return
+        if (resultCode != RESULT_OK) { widgetHost.deleteAppWidgetId(id); return }
         val manager = AppWidgetManager.getInstance(this)
         val info = manager.getAppWidgetInfo(id)
         if (info == null) { widgetHost.deleteAppWidgetId(id); return }
-        if (!manager.bindAppWidgetIdIfAllowed(id, info.provider)) {
+        if (requestCode == 44 && !manager.bindAppWidgetIdIfAllowed(id, info.provider)) {
             startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider), 45)
+            return
+        }
+        if (info.configure != null) {
+            startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+                .setComponent(info.configure).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id), 46)
             return
         }
         getSharedPreferences("novax_settings", 0).edit().putInt("widget_id", id).apply()
@@ -92,6 +102,11 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
     var apps by remember { mutableStateOf(emptyList<ResolveInfo>()) }
     var selectedApp by remember { mutableStateOf<ResolveInfo?>(null) }
     var pinnedPackage by remember { mutableStateOf(prefs.getString("pinnedPackage", "") ?: "") }
+    val savedOrder = remember { prefs.getString("appOrder", "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList() }
+    val appOrder = remember { mutableStateListOf<String>().apply { addAll(savedOrder) } }
+    var draggingPackage by remember { mutableStateOf<String?>(null) }
+    var dragDelta by remember { mutableStateOf(Offset.Zero) }
+    val gridState = rememberLazyGridState()
     var accentIndex by remember { mutableIntStateOf(prefs.getInt("accent", 0).coerceIn(0, 5)) }
     var columns by remember { mutableIntStateOf(prefs.getInt("columns", 4).coerceIn(3, 6)) }
     var glass by remember { mutableFloatStateOf(prefs.getFloat("glass", .34f).coerceIn(.12f, .72f)) }
@@ -115,7 +130,10 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
             .sortedBy { it.loadLabel(ctx.packageManager).toString().lowercase(Locale.getDefault()) }
     }
     LaunchedEffect(Unit) { refresh(); while (true) { now = System.currentTimeMillis(); delay(30_000) } }
-    val orderedApps = apps.sortedBy { if (it.activityInfo.packageName == pinnedPackage) 0 else 1 }
+    val orderedApps = apps.sortedWith(compareBy<ResolveInfo> {
+        val index = appOrder.indexOf(it.activityInfo.packageName)
+        if (it.activityInfo.packageName == pinnedPackage) -2 else if (index >= 0) index else Int.MAX_VALUE
+    }.thenBy { it.loadLabel(ctx.packageManager).toString().lowercase(Locale.getDefault()) })
     val matches = orderedApps.filter { it.loadLabel(ctx.packageManager).toString().contains(query.trim(), true) }
     val shown = if (all || query.isNotBlank()) matches else matches.take(8)
 
@@ -132,9 +150,18 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                 }
             }
             Spacer(Modifier.height(25.dp))
-            Text("أهلاً بك", color = Muted, fontSize = 14.sp)
-            Text("مساحتك. أسلوبك.", color = Cream, fontSize = 29.sp, fontWeight = FontWeight.Light)
-            Text(date, color = accent, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
+            Column(Modifier.fillMaxWidth().pointerInput(all) {
+                detectVerticalDragGestures(
+                    onVerticalDrag = { change, amount ->
+                        if (amount > 12f) all = true
+                        if (amount < -12f) all = false
+                    }
+                )
+            }) {
+                Text("أهلاً بك", color = Muted, fontSize = 14.sp)
+                Text("مساحتك. أسلوبك.", color = Cream, fontSize = 29.sp, fontWeight = FontWeight.Light)
+                Text(date, color = accent, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
+            }
             Spacer(Modifier.height(20.dp))
             if (widgetView != null) {
                 Panel(accent, glass, Modifier.fillMaxWidth()) {
@@ -174,14 +201,48 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
                     Text(if (apps.isEmpty()) "جارٍ تحميل التطبيقات..." else "لا توجد تطبيقات مطابقة", color = Muted)
                 }
             } else {
-                LazyVerticalGrid(columns = GridCells.Fixed(columns), modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(if (compactMode) 7.dp else 15.dp)) {
+                LazyVerticalGrid(state = gridState, columns = GridCells.Fixed(columns), modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(if (compactMode) 7.dp else 15.dp)) {
                     items(shown, key = { it.activityInfo.packageName }) { app ->
+                        val packageName = app.activityInfo.packageName
+                        val dragModifier = Modifier.pointerInput(packageName, shown) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { draggingPackage = packageName; dragDelta = Offset.Zero },
+                                onDragEnd = {
+                                    draggingPackage = null
+                                    prefs.edit().putString("appOrder", appOrder.joinToString("|")).apply()
+                                },
+                                onDragCancel = { draggingPackage = null; dragDelta = Offset.Zero },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    dragDelta += amount
+                                    val current = gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == draggingPackage }
+                                    if (current != null) {
+                                        val cx = current.offset.x + current.size.width / 2 + dragDelta.x
+                                        val cy = current.offset.y + current.size.height / 2 + dragDelta.y
+                                        val target = gridState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
+                                            cx >= item.offset.x && cx <= item.offset.x + item.size.width &&
+                                            cy >= item.offset.y && cy <= item.offset.y + item.size.height
+                                        }
+                                        val from = appOrder.indexOf(packageName)
+                                        val targetKey = target?.key as? String
+                                        val to = if (targetKey != null) appOrder.indexOf(targetKey) else -1
+                                        if (from >= 0 && to >= 0 && from != to) {
+                                            val moved = appOrder.removeAt(from)
+                                            appOrder.add(to.coerceIn(0, appOrder.size), moved)
+                                            dragDelta = Offset.Zero
+                                        } else if (from < 0) {
+                                            appOrder.add(packageName)
+                                        }
+                                    }
+                                }
+                            )
+                        }
                         val icon = app.loadIcon(ctx.packageManager)
                         val bmp = remember(app) {
                             val b = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
                             icon.setBounds(0, 0, 96, 96); icon.draw(android.graphics.Canvas(b)); b
                         }
-                        Column(Modifier.fillMaxWidth().combinedClickable(onClick = { launch(app.activityInfo.packageName) }, onLongClick = { selectedApp = app }).padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.fillMaxWidth().then(dragModifier).combinedClickable(onClick = { launch(app.activityInfo.packageName) }, onLongClick = { selectedApp = app }).padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(iconSize.dp).clip(iconShapes[iconShape]).background(Color(0x443F392C)).border(1.dp, accent.copy(alpha = .25f), iconShapes[iconShape]), contentAlignment = Alignment.Center) {
                                 androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.size(34.dp))
                             }
@@ -202,7 +263,7 @@ private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetVie
         if (selectedApp != null) AlertDialog(
             onDismissRequest = { selectedApp = null }, containerColor = Color(0xFF1A1917),
             title = { Text(selectedApp!!.loadLabel(ctx.packageManager).toString(), color = Cream) },
-            text = { Text("اضغط لتثبيت التطبيق في بداية قائمة التطبيقات.", color = Muted) },
+            text = { Text("يمكنك تثبيته في بداية القائمة، أو سحب التطبيق بعد الضغط المطوّل لتغيير ترتيبه.", color = Muted) },
             confirmButton = {
                 TextButton(onClick = {
                     pinnedPackage = selectedApp!!.activityInfo.packageName
