@@ -2,6 +2,10 @@ package com.novax.launcher
 
 import android.content.Intent
 import android.content.pm.ResolveInfo
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.view.View
+import androidx.compose.ui.viewinterop.AndroidView
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,14 +34,55 @@ private val Muted = Color(0xFFAAA398)
 private val Accents = listOf(Color(0xFFD6B875), Color(0xFFB9A0E8), Color(0xFF76C7B7), Color(0xFF86AEEA), Color(0xFFE49B9B), Color(0xFFE5D6B8))
 
 class MainActivity : ComponentActivity() {
+    private lateinit var widgetHost: AppWidgetHost
+    private var widgetId: Int = -1
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { NovaXHome { pkg -> packageManager.getLaunchIntentForPackage(pkg)?.let(::startActivity) } }
+        widgetHost = AppWidgetHost(this, 2048)
+        widgetId = getSharedPreferences("novax_settings", 0).getInt("widget_id", -1)
+        val widgetView = if (widgetId >= 0) runCatching {
+            val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)
+            if (info != null) widgetHost.createView(this, widgetId, info).apply { setAppWidget(widgetId, info) } else null
+        }.getOrNull() else null
+        setContent {
+            NovaXHome(
+                launch = { pkg -> packageManager.getLaunchIntentForPackage(pkg)?.let(::startActivity) },
+                addWidget = {
+                    val id = widgetHost.allocateAppWidgetId()
+                    startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_PICK).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id), 44)
+                },
+                widgetView = widgetView
+            )
+        }
+    }
+
+    override fun onStart() { super.onStart(); runCatching { widgetHost.startListening() } }
+    override fun onStop() { runCatching { widgetHost.stopListening() }; super.onStop() }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 44 || resultCode != RESULT_OK) return
+        val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) ?: -1
+        if (id < 0) return
+        val manager = AppWidgetManager.getInstance(this)
+        val info = manager.getAppWidgetInfo(id)
+        if (info == null) { widgetHost.deleteAppWidgetId(id); return }
+        if (!manager.bindAppWidgetIdIfAllowed(id, info.provider)) {
+            startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider), 45)
+            return
+        }
+        getSharedPreferences("novax_settings", 0).edit().putInt("widget_id", id).apply()
+        widgetId = id
+        recreate()
     }
 }
 
 @Composable
-private fun NovaXHome(launch: (String) -> Unit) {
+private fun NovaXHome(launch: (String) -> Unit, addWidget: () -> Unit, widgetView: View?) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("novax_settings", 0) }
     var query by remember { mutableStateOf("") }
@@ -85,6 +130,12 @@ private fun NovaXHome(launch: (String) -> Unit) {
             Text("مساحتك. أسلوبك.", color = Cream, fontSize = 29.sp, fontWeight = FontWeight.Light)
             Text(date, color = accent, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
             Spacer(Modifier.height(20.dp))
+            if (widgetView != null) {
+                Panel(accent, glass, Modifier.fillMaxWidth()) {
+                    AndroidView(factory = { widgetView }, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp, max = 210.dp))
+                }
+                Spacer(Modifier.height(12.dp))
+            }
             Panel(accent, glass, Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
@@ -137,7 +188,8 @@ private fun NovaXHome(launch: (String) -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     Dock("التطبيقات", Icons.Default.Apps, accent) { all = true; query = "" }
                     Dock("التخصيص", Icons.Default.Settings, accent) { settings = true }
-                    Dock("بحث", Icons.Default.Search, accent) { all = true }
+                    Dock("بحث", Icons.Default.Search, accent) { all = true; query = "" }
+                    Dock("أداة", Icons.Default.Widgets, accent) { addWidget() }
                 }
             }
         }
